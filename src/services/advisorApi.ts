@@ -14,20 +14,31 @@ export interface AnalyzeApiResult {
 export async function analyzeDatasetWithGemini(
   payload: AnalyzePayload
 ): Promise<AnalyzeApiResult> {
-  const response = await fetch('/api/analyze', {
+  const endpoint = new URL('api/analyze', document.baseURI).toString();
+  const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
 
-  const data = (await response.json().catch(() => ({}))) as {
+  const rawBody = await response.text();
+  let data: {
     analysis?: GeminiAdvisorResponse;
     modelUsed?: string;
     error?: string;
-  };
+  } = {};
+
+  try {
+    data = rawBody ? (JSON.parse(rawBody) as typeof data) : {};
+  } catch {
+    data = {};
+  }
 
   if (!response.ok || !data.analysis) {
-    throw new Error(data.error || `Server returned ${response.status} while analyzing dataset.`);
+    throw new Error(
+      data.error ||
+        `Server returned ${response.status} while analyzing dataset. Please verify the app server is running and click Retry Analysis.`
+    );
   }
 
   return {
